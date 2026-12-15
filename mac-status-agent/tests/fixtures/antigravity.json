@@ -1,0 +1,14 @@
+[
+  {
+    "provider": "antigravity",
+    "source": "cli",
+    "usage": {
+      "extraRateWindows": [
+        {"id": "antigravity-quota-summary-gemini-5h", "title": "Gemini 5-hour", "window": {"usedPercent": 25.35, "windowMinutes": 300, "resetsAt": "2030-02-01T02:30:00Z"}},
+        {"id": "antigravity-quota-summary-3p-weekly", "title": "Claude/GPT weekly", "window": {"usedPercent": 100, "windowMinutes": 10080}},
+        {"id": "antigravity-quota-summary-gemini-weekly", "title": "Gemini weekly", "window": {"usedPercent": 0, "windowMinutes": 10080, "usageKnown": false}},
+        {"id": "antigravity-quota-summary-gemini-argon-wtu-weekly", "title": "Gemini 4 Argon weekly", "window": {"usedPercent": 1, "windowMinutes": 10080}}
+      ]
+    }
+  }
+]

@@ -1,0 +1,11 @@
+[server]
+host = "127.0.0.1"
+port = 8765
+
+# 配置 Parallels 来宾时取消注释，并填写自己的虚拟机名称。
+# [claude]
+# vm = "Your VM name"
+
+# 可选。填写 CodexBar 中的账号标签。
+# [antigravity]
+# account = "Your CodexBar account label"

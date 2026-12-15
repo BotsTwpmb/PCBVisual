@@ -1,0 +1,1174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mac 状态屏</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #101216;
+  --tile: #191d23;
+  --raised: #202a2c;
+  --text: #eff3f5;
+  --text-2: #a4aeb8;
+  --text-3: #88949e;
+  --fill: #293d59;
+  --usage-surface: #1c293a;
+  --sep: #303843;
+  --accent: #9bc5ff;
+  --green: #7ce2c3;
+  --orange: #ffcb82;
+  --red: #ff9298;
+  --font: system-ui, "PingFang SC", sans-serif;
+  --mono: "SF Mono", Menlo, monospace;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #e9edf0;
+  --tile: #f7f9fa;
+  --raised: #dfecea;
+  --text: #17242a;
+  --text-2: #45575f;
+  --text-3: #5d6d75;
+  --fill: #d4e3f6;
+  --usage-surface: #e0eafa;
+  --sep: #ccd7da;
+  --accent: #2b5490;
+  --green: #176552;
+  --orange: #875508;
+  --red: #a33545;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { background: var(--bg); color: var(--text); font: 13px/1.3 var(--font); font-variant-numeric: tabular-nums; }
+h1, h2, h3, p, figure { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+[data-tone="green"] { --tone: var(--green); }
+[data-tone="yellow"] { --tone: var(--orange); }
+[data-tone="red"] { --tone: var(--red); }
+
+#board {
+  position: absolute; left: 50%; top: 50%;
+  width: 800px; height: 480px; padding: 9px 18px 2px;
+  transform: translate(-50%, -50%) scale(var(--scale, 1));
+  display: grid; grid-template-rows: 47px 371px 39px; gap: 6px;
+}
+#board::after {
+  --halo: color-mix(in srgb, var(--activity-tone, transparent) 30%, transparent);
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  background:
+    linear-gradient(to bottom, var(--halo), transparent) top / 100% 18px no-repeat,
+    linear-gradient(to top, var(--halo), transparent) bottom / 100% 18px no-repeat,
+    linear-gradient(to right, var(--halo), transparent) left / 18px 100% no-repeat,
+    linear-gradient(to left, var(--halo), transparent) right / 18px 100% no-repeat;
+}
+#board[data-activity="waiting"] { --activity-tone: #ffd17a; --activity-bg: #563818; }
+#board[data-activity="running"] { --activity-tone: #72cfff; --activity-bg: #193c50; }
+#board[data-activity="finished"] { --activity-tone: #e1b4fb; --activity-bg: #432c54; }
+body[data-offline] #board::after { display: none; }
+body[data-offline] #activity-chip { display: none; }
+
+.status { position: relative; display: grid; grid-template-columns: 175px repeat(2, 110px) 1fr; align-items: center; }
+#activity-chip { position: absolute; left: 508px; top: 4px; width: 146px; height: 28px; display: grid; place-items: center; border-radius: 8px; color: var(--activity-tone); background: var(--activity-bg); font-size: 13px; font-weight: 650; }
+.wordmark { font-size: 24px; font-weight: 660; letter-spacing: -.05em; }
+.clock-zone { display: grid; gap: 2px; border-left: 1px solid var(--sep); padding-left: 10px; color: var(--text-2); font: 11px var(--mono); }
+.clock-caption { display: flex; gap: 8px; white-space: nowrap; }
+.clock-zone time { color: var(--text); font-size: 17px; line-height: 1.1; }
+.status-right { display: grid; justify-items: end; gap: 4px; padding-right: 1px; }
+.status-item { display: flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--text-2); }
+#connection { color: var(--green); font-weight: 600; }
+#connection[data-offline] { color: var(--orange); }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--tone, var(--text-3)); }
+.battery { width: 18px; height: 9px; border: 1px solid var(--text-2); border-radius: 2px; padding: 1px; }
+.battery::after { content: ""; display: block; height: 100%; width: var(--charge, 0%); border-radius: 1px; background: var(--text-2); }
+.battery[data-low]::after { background: var(--red); }
+.battery[data-charging]::after { background: var(--green); }
+
+.tile { min-width: 0; min-height: 0; border-radius: 10px; background: var(--tile); padding: 10px 12px; overflow: hidden; }
+.raised { background: var(--raised); }
+.tile-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.title { font-size: 14px; font-weight: 630; white-space: nowrap; }
+.sub { color: var(--text-2); font-size: 11px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.num { font-size: 34px; line-height: 1; letter-spacing: -.055em; color: var(--tone, var(--text)); font-weight: 670; white-space: nowrap; }
+.num small { font-size: .57em; color: var(--text-2); margin-left: 1px; letter-spacing: 0; }
+.num[data-empty] { color: var(--text-3); }
+.capsule { height: 4px; border-radius: 2px; background: var(--fill); overflow: hidden; }
+.capsule i { width: 0; height: 100%; display: block; border-radius: inherit; background: var(--tone, var(--accent)); transition: width .35s ease; }
+
+#overview { display: grid; grid-template-rows: 169px 140px 46px; gap: 8px; }
+.usage-row { display: grid; grid-template-columns: 316px 146px 184px 88px; gap: 10px; min-height: 0; }
+.usage-row .tile { position: relative; }
+.usage-card { background: var(--usage-surface); padding: 5px 14px; }
+.usage-card .title { font-size: 17px; }
+#plan { color: var(--text-2); font: 11px var(--mono); margin-right: auto; }
+.segmented { display: inline-flex; gap: 4px; }
+.segmented button { min-height: 36px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2); padding: 0 8px; font-size: 14px; }
+.segmented button[aria-pressed="true"], .page-nav button[aria-pressed="true"] { background: var(--fill); color: var(--accent); }
+@media (hover: hover) {
+  .segmented button:hover, .page-nav button:hover, .day:hover { background: var(--fill); }
+  .provider-link:hover { color: var(--accent); }
+}
+#metric button { width: 62px; }
+.tokens-body { display: grid; grid-template-columns: 124px 1fr; gap: 0; margin-top: 2px; }
+.lifetime { display: grid; align-content: start; min-width: 0; }
+#token-total { font-size: 38px; overflow: hidden; text-overflow: ellipsis; }
+#token-total.long { font-size: 25px; }
+.quota-body { display: grid; align-content: start; margin: 4px 0 0; padding-left: 12px; border-left: 1px solid var(--sep); min-width: 0; }
+.quota-readout { display: flex; align-items: baseline; justify-content: space-between; }
+#week-value { font-size: 24px; }
+#week-reset { display: block; min-height: 14px; margin: 1px 0 2px; text-align: right; font: 10px var(--mono); }
+#five-key { position: absolute; top: 99px; left: 14px; width: 142px; }
+#five-key .num { margin-left: 6px; font-size: 14px; }
+#five-key .capsule { display: none; }
+.detail { position: absolute; right: 14px; top: 102px; color: var(--text-2); font: 11px var(--mono); white-space: nowrap; }
+.detail b { color: var(--accent); margin-left: 4px; }
+.chart { position: absolute; left: 14px; right: 14px; top: 115px; height: 51px; }
+.bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; height: 100%; }
+.day { min-width: 0; display: grid; grid-template-rows: 1fr 17px; place-items: stretch center; padding: 2px 2px 1px; border: 0; border-radius: 6px; background: none; color: var(--text-2); }
+.day[aria-pressed="true"] { background: var(--fill); color: var(--accent); }
+.day-col { position: relative; display: block; width: 100%; border-bottom: 1px solid var(--sep); }
+.day-col i { position: absolute; bottom: 0; left: 23%; display: block; width: 54%; height: var(--bar-height, 0); border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--accent) 47%, var(--usage-surface)); }
+.day[aria-pressed="true"] .day-col i { background: var(--accent); }
+.day small { font: 11px/17px var(--mono); }
+.day[data-missing] small { opacity: .64; }
+.chart-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-2); text-align: center; font-size: 11px; pointer-events: none; }
+
+.provider-link { display: flex; flex-direction: column; border: 0; text-align: left; cursor: pointer; }
+.provider-link:focus-visible { outline-offset: -2px; }
+.provider-link .page-arrow { position: absolute; right: 12px; top: 10px; color: var(--accent); font-size: 17px; }
+.provider-link .num { display: block; }
+.local-token .num { font-size: 27px; line-height: 1.05; }
+.local-token { margin-top: 5px; }
+.local-cost { display: block; color: var(--accent); font: 11px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.local-cost[data-partial] { color: var(--orange); }
+.local-token[data-partial] .sub { color: var(--orange); }
+#home-claude-sample { position: absolute; right: 12px; top: 95px; color: var(--orange); }
+#home-claude-meter { position: absolute; left: 12px; right: 12px; top: 132px; }
+.provider-row { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; border-top: 1px solid var(--sep); padding: 4px 0; }
+.provider-row b { font: 13px var(--mono); color: var(--tone, var(--text)); }
+.provider-row b[data-empty] { color: var(--text-3); }
+#home-claude-week-row, #home-claude-five-row { position: absolute; left: 12px; right: 12px; }
+#home-claude-week-row { top: 108px; }
+#home-claude-five-row { top: 141px; }
+#home-agy .local-token { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; }
+#home-agy .local-cost { width: 100%; }
+.agy-caption { margin: 3px 0 0; }
+.agy-readout .provider-row { height: 17px; padding: 0; }
+
+.work-row { padding: 4px 14px; }
+.work-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+#activity-heading { font-size: 20px; letter-spacing: -.03em; }
+#task-state { justify-self: end; }
+#activity-view { display: grid; grid-template-columns: repeat(4, 90px); }
+.activity-list, .data-list { margin: 7px 0 0; padding: 0; list-style: none; }
+.activity-list li { display: grid; grid-template-columns: 102px minmax(0, 1fr) 70px; align-items: center; column-gap: 6px; height: 29px; border-top: 1px solid var(--sep); }
+.activity-list li > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.activity-list li > span:first-child { color: var(--text-2); font-size: 12px; }
+.activity-list li[data-state] > span:first-child::before { content: ""; display: inline-block; vertical-align: 2px; margin-right: 6px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.activity-list li > span:last-child { text-align: right; color: var(--text-2); font: 10px var(--mono); }
+.activity-list li[data-state="running"] > span:first-child { color: #72cfff; }
+.activity-list li[data-state="waiting"] { background: #3b2e1f; border-radius: 4px; }
+.activity-list li[data-state="waiting"] > span:first-child { color: #ffd17a; }
+.activity-list li[data-state="finished"] > span:first-child { color: #e1b4fb; }
+:root[data-theme="light"] .activity-list li[data-state="running"] > span:first-child { color: #135677; }
+:root[data-theme="light"] .activity-list li[data-state="waiting"] { background: #f8e7ce; }
+:root[data-theme="light"] .activity-list li[data-state="waiting"] > span:first-child { color: #714009; }
+:root[data-theme="light"] .activity-list li[data-state="finished"] > span:first-child { color: #654483; }
+.activity-list li:is([data-state="finished"],[data-state="stopped"]) { color: var(--text-2); }
+.activity-list li.task-empty { display: block; padding-top: 8px; color: var(--text-2); }
+#codex-rows, #task-rows { display: grid; grid-template: repeat(3, 29px) / repeat(2, 1fr); grid-auto-flow: column; column-gap: 16px; }
+#codex-rows { margin-top: 5px; }
+#codex-rows li { grid-template-columns: 90px minmax(0, 1fr) 65px; }
+#process-table { display: block; width: 100%; margin-top: 5px; }
+#process-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#task-rows tr { display: grid; grid-template-columns: minmax(0, 1fr) 66px 68px 48px; align-items: center; gap: 7px; border-top: 1px solid var(--sep); }
+#task-rows td { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0; font-size: 11px; }
+#task-rows td:first-child { text-align: left; font-size: 13px; }
+#task-rows .empty { grid-column: 1 / -1; }
+.cpu-cell { display: flex; gap: 4px; align-items: center; justify-content: end; }
+.cpu-cell .capsule { flex: 1; }
+.cpu-cell[data-hot] { --tone: var(--red); }
+
+.lower-row { display: grid; grid-template-columns: 466px 288px; gap: 10px; }
+.system-strip { padding: 0; display: grid; grid-template-columns: 109px 146px 1fr; align-items: center; }
+.meter { position: relative; height: 38px; display: grid; grid-template: 18px 19px / 1fr auto; align-items: center; gap: 0 3px; padding: 0 8px; min-width: 0; }
+.meter + .meter { border-left: 1px solid var(--sep); }
+.meter .title { color: var(--text-2); font-size: 11px; }
+.meter .num { font-size: 17px; grid-area: 1/2; }
+#cpu-watts { color: var(--text-2); font-size: 9px; grid-area: 2/2; }
+.spark { width: 34px; height: 14px; grid-area: 2/1; }
+#network-spark { width: 46px; grid-area: 1/2; }
+.mem-side { display: grid; align-items: center; gap: 2px; grid-column: 1 / -1; }
+.mem-side .capsule { height: 2px; }
+.net { display: flex; align-items: center; justify-content: space-between; grid-column: 1 / -1; gap: 3px; font-size: 10px; }
+.net b { white-space: nowrap; font-weight: 550; }
+.net span { color: var(--text-2); }
+.net div { display: flex; align-items: center; gap: 2px; }
+.net svg { width: 7px; height: 7px; flex: none; fill: currentColor; color: var(--text-3); }
+#balance-card { padding: 10px 9px; }
+#balance-card .title { font-size: 13px; }
+#balance { margin: 23px 0 4px; font-size: 23px; overflow: hidden; text-overflow: ellipsis; }
+#balance.long { font-size: 17px; }
+#balance-card[data-warning] #balance { color: var(--red); }
+#balance-card[data-unavailable] #balance { color: var(--text-3); }
+
+.player { position: relative; background: var(--raised); padding: 4px 10px; }
+.media-state { position: absolute; top: 4px; left: 10px; height: 18px; display: flex; gap: 4px; align-items: center; }
+#song-state { font-size: 11px; color: var(--text-2); }
+#song-state[data-playing] { color: var(--green); }
+.art { width: 14px; height: 14px; display: grid; place-items: center; color: var(--text-2); }
+.art svg { width: 12px; height: 12px; fill: currentColor; }
+.art .pause { display: none; }
+.art[data-paused] .pause { display: block; }
+.art[data-paused] .note { display: none; }
+.art[data-playing] { color: var(--green); }
+.song-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#song-title { display: block; margin-left: 77px; font-size: 13px; font-weight: 620; }
+#song-artist { display: block; max-width: 151px; color: var(--text-2); font-size: 11px; }
+.progress .capsule { position: absolute; left: 10px; right: 10px; bottom: 3px; height: 3px; background: repeating-linear-gradient(90deg, var(--fill) 0 3px, var(--sep) 3px 4px, var(--fill) 4px 9px); }
+.progress .times { position: absolute; right: 10px; bottom: 8px; display: flex; gap: 5px; color: var(--text-2); font: 10px var(--mono); }
+.progress:not([data-has-progress]) .capsule i { width: 0 !important; }
+
+#agents, #details { display: grid; gap: 8px; height: 371px; }
+#agents { grid-template: 143px 220px / 444px 308px; column-gap: 12px; }
+#details { grid-template-rows: 153px 157px 45px; }
+.page-tile { padding: 11px 14px; }
+.page-tile .title { font-size: 18px; letter-spacing: -.025em; }
+.page-hero { background: var(--usage-surface); }
+.quota-pair, .usage-pair, .session-board, .detail-ledger { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.quota-pair { margin-top: 12px; }
+.quota-pair > :nth-child(2), .usage-pair > :nth-child(2) { border-left: 1px solid var(--sep); padding-left: 13px; }
+.quota-pair .num { margin: 4px 0 5px; }
+.quota-pair time { display: block; margin-top: 6px; font-family: var(--mono); }
+.usage-pair { margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--sep); }
+.usage-pair .num { display: block; font-size: 27px; margin: 6px 0 4px; }
+.usage-pair .local-cost + .sub { display: block; margin-top: 2px; }
+.session-board { grid-column: 1 / -1; }
+.session-board > article + article, .detail-ledger > article + article { position: relative; }
+.session-board > article + article::before, .detail-ledger > article + article::before {
+  content: ""; position: absolute; top: 29px; bottom: 1px; left: -9px; width: 1px; background: var(--sep);
+}
+.session-board .activity-list { margin-top: 11px; }
+.session-board .activity-list li { grid-template-columns: 88px minmax(0, 1fr) 36px; height: 31px; }
+.session-board .activity-list li[data-state] { padding-inline: 8px 4px; }
+.session-board .activity-list li[data-state] span:empty:last-child { display: none; }
+.session-board .activity-list li:has(span:empty:last-child) { grid-template-columns: 88px minmax(0, 1fr); }
+
+.data-list li { display: grid; gap: 9px; align-items: center; border-top: 1px solid var(--sep); height: 18px; font-size: 12px; }
+.data-list li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.data-list .empty { display: block; color: var(--text-2); padding: 3px 0; }
+#antigravity-list { margin-top: 4px; }
+#antigravity-list li { grid-template-columns: 259px 215px 82px minmax(0, 1fr); }
+#antigravity-list li > :nth-child(3), #antigravity-list li > :last-child { text-align: right; }
+#antigravity-list li > :last-child { color: var(--text-2); font: 10px var(--mono); }
+.detail-ledger .data-list { margin-top: 1px; }
+#daily-list li { grid-template-columns: 70px 1fr 1fr; height: 17px; }
+#daily-list li > span:nth-child(2) { color: var(--accent); }
+#daily-list li > span:not(:first-child), #mac-detail li > span:last-child { text-align: right; }
+#mac-detail li { grid-template-columns: minmax(0, 1fr) 66px; height: 19px; }
+#mac-detail li > span:last-child { color: var(--text-2); font-family: var(--mono); }
+#disk-stat { display: flex; align-items: center; padding: 0 14px; gap: 16px; white-space: nowrap; }
+#disk-stat .title { color: var(--text-2); width: 52px; }
+#disk-percent { width: 74px; font-size: 23px; }
+#disk-meter { width: 191px; }
+#disk-summary { margin-left: auto; padding-left: 14px; border-left: 1px solid var(--sep); font-size: 12px; }
+.page-nav { display: flex; gap: 4px; justify-content: center; align-items: stretch; border-top: 1px solid var(--sep); padding-top: 1px; }
+.page-nav button { width: 144px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--text-2); font-size: 14px; }
+.page-nav button[aria-pressed="true"] { font-weight: 640; }
+@media (prefers-reduced-motion: reduce) { .capsule i { transition: none; } }
+</style>
+</head>
+<body data-offline>
+<main id="board">
+  <header class="status">
+    <h1 class="wordmark">Mac Status</h1>
+    <span class="clock-zone" title="洛杉矶时间"><span class="clock-caption"><span id="pacific-zone">PT</span><span id="date-pacific"></span></span><time id="clock-pacific">--:--:--</time></span>
+    <span class="clock-zone"><span class="clock-caption"><span>UTC+8</span><span id="date-utc_plus_8"></span></span><time id="clock-utc_plus_8">--:--:--</time></span>
+    <span id="activity-chip" role="status" hidden></span>
+    <div class="status-right">
+      <span class="status-item"><i class="dot" id="connection-dot" aria-hidden="true"></i><span id="connection" data-offline>Connecting</span></span>
+      <span class="status-item"><i class="battery" id="battery" aria-hidden="true" hidden></i><span id="power"></span></span>
+    </div>
+  </header>
+
+  <section id="overview" aria-label="Overview">
+    <div class="usage-row">
+      <article class="tile usage-card" id="quota-card">
+        <div class="tile-head">
+          <h2 class="title">Codex</h2><span id="plan"></span>
+          <div class="segmented" id="metric" role="group" aria-label="图表显示">
+            <button type="button" data-metric="tokens" aria-pressed="true">Token</button>
+            <button type="button" data-metric="usd" aria-pressed="false">USD</button>
+          </div>
+        </div>
+        <div class="tokens-body">
+          <div class="lifetime"><strong class="num" id="token-total" data-empty>N/A</strong><span class="sub" id="token-label"></span></div>
+          <div class="quota-body">
+            <div class="quota-readout"><span class="sub">Week left</span><strong class="num" id="week-value" data-empty>N/A</strong></div>
+            <time class="sub" id="week-reset"></time>
+            <div class="capsule"><i id="week-arc"></i></div>
+          </div>
+        </div>
+        <div id="five-key" hidden><span class="sub">5h left</span><strong class="num" id="five-value" data-empty>N/A</strong><div class="capsule"><i id="five-arc"></i></div></div>
+        <output class="detail" id="token-detail"></output>
+        <figure class="chart"><div class="bars" id="token-bars" role="group" aria-label="最近 7 天用量"></div><p class="chart-empty" id="chart-empty"></p></figure>
+      </article>
+      <button type="button" class="tile provider-link" id="home-claude" aria-label="Claude Code 额度及会话" aria-controls="agents">
+        <span class="title">Claude Code</span><span class="page-arrow" aria-hidden="true">›</span>
+        <span class="local-token" id="claude-token-stat"><strong class="num" id="claude-token-total" data-empty>N/A</strong><span class="sub" id="claude-token-caption">7d tokens</span><span class="local-cost" id="claude-token-usd"></span></span>
+        <span class="sub" id="home-claude-sample"></span>
+        <span class="provider-row" id="home-claude-week-row"><span class="sub">Weekly used</span><b id="home-claude-week" data-empty>N/A</b></span>
+        <span class="capsule" id="home-claude-meter"><i id="home-claude-bar"></i></span>
+        <span class="provider-row" id="home-claude-five-row"><span class="sub">5h used</span><b id="home-claude-five" data-empty>N/A</b></span>
+      </button>
+      <button type="button" class="tile provider-link" id="home-agy" aria-label="AGY 额度明细" aria-controls="details">
+        <span class="title">AGY</span><span class="page-arrow" aria-hidden="true">›</span>
+        <span class="local-token" id="agy-token-stat"><strong class="num" id="agy-token-total" data-empty>N/A</strong><span class="sub" id="agy-token-caption">7d tokens</span><span class="local-cost" id="agy-token-usd"></span></span>
+        <span class="sub agy-caption">Remaining</span>
+        <span class="agy-readout">
+          <span class="provider-row"><span class="sub">Gemini 5h</span><b id="home-agy-0" data-empty>N/A</b></span>
+          <span class="provider-row"><span class="sub">Gemini wk</span><b id="home-agy-1" data-empty>N/A</b></span>
+          <span class="provider-row"><span class="sub">Claude/GPT 5h</span><b id="home-agy-2" data-empty>N/A</b></span>
+          <span class="provider-row"><span class="sub">Claude/GPT wk</span><b id="home-agy-3" data-empty>N/A</b></span>
+        </span>
+      </button>
+      <article class="tile" id="balance-card"><h2 class="title">DeepSeek</h2><p class="num" id="balance" data-empty>N/A</p><p class="sub" id="balance-currency"></p></article>
+    </div>
+    <article class="tile work-row" aria-labelledby="activity-heading">
+      <div class="work-heading">
+        <h2 class="title" id="activity-heading">Codex tasks</h2><span class="sub" id="task-state"></span>
+        <div class="segmented" id="activity-view" role="group" aria-label="任务来源">
+          <button type="button" data-view="codex" aria-pressed="true">Codex</button>
+          <button type="button" data-view="claude" aria-pressed="false">Claude</button>
+          <button type="button" data-view="agy" aria-pressed="false">AGY</button>
+          <button type="button" data-view="process" aria-pressed="false">Mac</button>
+        </div>
+      </div>
+      <ul class="activity-list" id="codex-rows"></ul>
+      <table id="process-table" hidden>
+        <thead><tr><th scope="col">Process</th><th scope="col">Uptime</th><th scope="col">CPU</th><th scope="col">RAM</th></tr></thead>
+        <tbody id="task-rows"></tbody>
+      </table>
+    </article>
+
+    <div class="lower-row">
+    <div class="tile system-strip" aria-label="系统指标">
+      <div class="meter"><h3 class="title">CPU</h3><span id="cpu-watts" title="CPU 功耗" hidden></span><canvas class="spark" id="cpu-spark" aria-hidden="true"></canvas><strong class="num" id="cpu" data-empty>N/A</strong></div>
+      <div class="meter">
+        <h3 class="title">Memory</h3><strong class="num" id="ram" data-empty>N/A</strong>
+        <div class="mem-side"><span class="sub" id="ram-capacity"></span><div class="capsule" id="ram-scale"><i id="ram-bar"></i></div></div>
+      </div>
+      <div class="meter">
+        <h3 class="title">Network</h3>
+        <div class="net">
+          <div title="下行"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 9.2 1 4.6h2.6V.8h2.8v3.8H9z"/></svg><b id="download">N/A</b></div>
+          <div title="上行"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 .8 9 5.4H6.4v3.8H3.6V5.4H1z"/></svg><b id="upload">N/A</b></div>
+        </div>
+        <canvas class="spark" id="network-spark" aria-hidden="true"></canvas>
+      </div>
+    </div>
+
+    <article class="tile player" aria-label="正在播放">
+      <div class="media-state">
+        <span class="art" id="art" aria-hidden="true">
+          <svg class="note" viewBox="0 0 18 18"><path d="M7 14.2a2.3 2.3 0 1 1-1.4-2.1V3.4l8.8-1.9v9.7a2.3 2.3 0 1 1-1.4-2.1V5.2L7 6.4z"/></svg>
+          <svg class="pause" viewBox="0 0 18 18"><path d="M5 3.5h3v11H5zM10 3.5h3v11h-3z"/></svg>
+        </span>
+        <span id="song-state"></span>
+      </div>
+      <div class="track-info">
+        <div class="song-text" id="song"><span id="song-title">未在播放</span><span id="song-artist" hidden></span></div>
+        <div class="progress" id="music-meter">
+          <div class="capsule"><i id="song-bar"></i></div>
+          <div class="times"><span id="song-elapsed"></span><span id="song-duration"></span></div>
+        </div>
+      </div>
+    </article>
+    </div>
+  </section>
+
+  <section id="agents" aria-label="Agents" hidden>
+    <article class="tile page-tile page-hero">
+      <div class="tile-head"><h2 class="title">Claude Code</h2><span class="sub" id="claude-source"></span></div>
+      <div class="quota-pair">
+        <div><span class="sub">5h used</span><p class="num" id="claude-five-value" data-empty>N/A</p><div class="capsule"><i id="claude-five-bar"></i></div><time class="sub" id="claude-five-reset"></time></div>
+        <div><span class="sub">Weekly used</span><p class="num" id="claude-week-value" data-empty>N/A</p><div class="capsule"><i id="claude-week-bar"></i></div><time class="sub" id="claude-week-reset"></time></div>
+      </div>
+    </article>
+    <article class="tile page-tile">
+      <h2 class="title">7-day usage</h2>
+      <div class="usage-pair">
+        <div><span class="sub">Claude Code</span><strong class="num" id="agents-claude-total" data-empty>N/A</strong><span class="local-cost" id="agents-claude-usd"></span><span class="sub" id="agents-claude-caption">7d tokens</span></div>
+        <div><span class="sub">AGY</span><strong class="num" id="agents-agy-total" data-empty>N/A</strong><span class="local-cost" id="agents-agy-usd"></span><span class="sub" id="agents-agy-caption">7d tokens</span></div>
+      </div>
+    </article>
+    <div class="tile page-tile session-board">
+      <article><div class="tile-head"><h2 class="title">Claude sessions</h2><span class="sub" id="claude-count"></span></div><ul class="activity-list" id="claude-list"></ul></article>
+      <article><div class="tile-head"><h2 class="title">AGY sessions</h2><span class="sub" id="agy-count"></span></div><ul class="activity-list" id="agy-list"></ul></article>
+    </div>
+  </section>
+
+  <section id="details" aria-label="Details" hidden>
+    <article class="tile page-tile page-hero"><div class="tile-head"><h2 class="title">AGY remaining</h2><span class="sub" id="agy-source"></span></div><ul class="data-list" id="antigravity-list"></ul></article>
+    <div class="tile page-tile detail-ledger">
+      <article><div class="tile-head"><h2 class="title">Daily tokens</h2><span class="sub">API est.</span></div><ul class="data-list" id="daily-list"></ul></article>
+      <article><div class="tile-head"><h2 class="title">Mac processes</h2><span class="sub">CPU</span></div><ul class="data-list" id="mac-detail"></ul></article>
+    </div>
+    <article class="tile" id="disk-stat"><h2 class="title">Disk</h2><strong class="num" id="disk-percent"></strong><span class="capsule" id="disk-meter"><i id="disk-bar"></i></span><span class="sub" id="disk-summary"></span></article>
+  </section>
+
+  <nav class="page-nav" id="page-nav" aria-label="状态页">
+    <button type="button" data-page="overview" aria-controls="overview" aria-pressed="true">Overview</button>
+    <button type="button" data-page="agents" aria-controls="agents" aria-pressed="false">Agents</button>
+    <button type="button" data-page="details" aria-controls="details" aria-pressed="false">Details</button>
+  </nav>
+</main>
+<script>
+"use strict";
+
+/* The default matches the device. ?theme=light switches the preview. */
+const pinned = new URLSearchParams(location.search).get("theme");
+if (pinned === "light" || pinned === "dark") document.documentElement.dataset.theme = pinned;
+
+const byId = id => document.getElementById(id);
+const put = (id, value) => {
+  const node = byId(id);
+  if (node.textContent !== value) node.textContent = value;
+};
+const valid = Number.isFinite;
+const fixed = (value, places) => valid(value) ? value.toFixed(places) : "N/A";
+const percent = (value, places = 0) => valid(value) ? fixed(value, places) + "%" : "N/A";
+const clamp = value => Math.max(0, Math.min(100, valid(value) ? value : 0));
+const width = (id, value) => { byId(id).style.width = clamp(value) + "%"; };
+const toneOf = value => !valid(value) ? "" : value > 30 ? "green" : value >= 10 ? "yellow" : "red";
+function compactTokens(value) {
+  if (value >= 999.5e6) return fixed(value / 1e9, 2) + "B";
+  if (value >= 1e6) return fixed(value / 1e6, value >= 100e6 ? 0 : 1) + "M";
+  if (value >= 999.5e3) return fixed(value / 1e6, 1) + "M";
+  if (value >= 1e3) return fixed(value / 1e3, value >= 100e3 ? 0 : 1) + "K";
+  return fixed(value, 0);
+}
+const exactNumber = new Intl.NumberFormat("zh-CN");
+const resetDate = new Intl.DateTimeFormat("zh-CN", {
+  month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  timeZone: "Asia/Shanghai"
+});
+const claudeResetDate = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Los_Angeles", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+  hourCycle: "h23", timeZoneName: "short",
+});
+
+/* Numbers carry their unit in a smaller size */
+function numeral(id, value, unit, text) {
+  const node = byId(id);
+  const shown = text ?? (valid(value) ? String(value) : "N/A");
+  const key = shown + "|" + unit;
+  if (node.dataset.key !== key) {
+    node.dataset.key = key;
+    node.textContent = shown;
+    if (shown !== "N/A" && unit) {
+      const small = document.createElement("small");
+      small.textContent = unit;
+      node.append(small);
+    }
+  }
+  node.toggleAttribute("data-empty", shown === "N/A");
+}
+function setTone(node, tone) {
+  if (tone) node.dataset.tone = tone;
+  else node.removeAttribute("data-tone");
+}
+
+let boardScale = 1;
+function scaleBoard() {
+  boardScale = Math.min(innerWidth / 800, innerHeight / 480);
+  byId("board").style.setProperty("--scale", boardScale);
+  drawSystemHistory();
+}
+addEventListener("resize", scaleBoard);
+
+function moduleMessage(module) {
+  if (module.status === "stale") return "数据已过期";
+  if (module.status === "error") return "读取失败";
+  return module.error === "等待采集" ? "等待第一次读数" : "暂不可用";
+}
+
+/* ---------- Codex quota ---------- */
+function drawWindow(prefix, window) {
+  const value = window?.remaining_percent;
+  const tone = toneOf(value);
+  const arc = byId(prefix + "-arc");
+  setTone(arc, tone);
+  width(prefix + "-arc", value);
+  numeral(prefix + "-value", value, "%");
+  setTone(byId(prefix + "-value"), tone === "green" ? "" : tone);
+  return window;
+}
+
+function drawQuota(codex) {
+  const ready = codex.status === "ok";
+  const week = drawWindow("week", ready ? codex.weekly : null);
+  const five = drawWindow("five", ready ? codex.five_hour : null);
+  byId("five-key").hidden = !valid(five?.remaining_percent);
+  const reset = Date.parse(week?.reset_at);
+  put("week-reset", valid(reset) ? resetDate.format(reset) + " UTC+8" : "");
+  byId("week-reset").dateTime = valid(reset) ? week.reset_at : "";
+  byId("week-reset").title = [valid(reset) ? "北京时间" : "", codex.source_note, codex.error].filter(Boolean).join(" / ");
+  const fiveReset = Date.parse(five?.reset_at);
+  byId("five-key").title = valid(fiveReset) ? "5 小时窗口，" + resetDate.format(fiveReset) + "（北京时间）重置"
+    : ready ? "这个账号没有 5 小时窗口" : "";
+  const plans = {prolite: "Pro Lite", pro: "Pro", plus: "Plus"};
+  put("plan", ready ? (plans[codex.plan_type] || codex.plan_type || "") : "");
+}
+
+/* ---------- Codex tokens ---------- */
+let chartSignature = "";
+let chosenDay = null;
+const dayLabel = date => Number(date.slice(5, 7)) + "月" + Number(date.slice(8, 10)) + "日";
+
+const usdFormat = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 4});
+const usdUnits = [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]];
+function dollars(value) {
+  if (value > 0 && value < .01) return "<$0.01";
+  if (value >= 1e15) return "$" + value.toExponential(1);
+  const unit = usdUnits.find(([size]) => value >= size * .999995);
+  return unit ? "$" + (value / unit[0]).toFixed(2) + unit[1] : "$" + value.toFixed(2);
+}
+
+/* Chart metric: official tokens, or USD estimated from local Codex logs */
+let metric = "tokens";
+try { if (localStorage.getItem("token-metric") === "usd") metric = "usd"; } catch (_) {}
+let lastUsage = null;
+byId("metric").addEventListener("click", event => {
+  const button = event.target.closest("button[data-metric]");
+  if (!button || button.dataset.metric === metric) return;
+  metric = button.dataset.metric;
+  try { localStorage.setItem("token-metric", metric); } catch (_) {}
+  chartSignature = "";
+  if (lastUsage) drawUsage(...lastUsage);
+});
+
+function drawUsage(usage, codex, cost) {
+  lastUsage = [usage, codex, cost];
+  const official = usage?.daily || [];
+  const costOk = cost?.status === "ok";
+  const costByDay = new Map(costOk ? cost.daily.map(day => [day.date, day]) : []);
+  const usd = metric === "usd";
+  const dates = usd ? [...costByDay.keys()].slice(-7) : official.map(day => day.date);
+  const days = dates.map(date => {
+    const tokens = official.find(day => day.date === date)?.tokens;
+    const spend = costByDay.get(date);
+    const partial = spend?.unpriced_requests > 0;
+    return {date, tokens: valid(tokens) ? tokens : null, usd: spend && (!partial || spend.usd > 0) ? spend.usd : null, partial};
+  });
+  for (const button of byId("metric").children) button.setAttribute("aria-pressed", String(button.dataset.metric === metric));
+  byId("token-bars").closest(".tile").dataset.metricMode = metric;
+
+  const total = byId("token-total");
+  if (usd) {
+    const week = days.reduce((sum, day) => sum + (day.usd || 0), 0);
+    const partial = days.some(day => day.partial);
+    put("token-label", partial ? "Known cost / 7d" : "API est. / 7d");
+    numeral("token-total", null, "", days.some(day => valid(day.usd)) ? dollars(week) : partial ? "Unpriced" : "N/A");
+    total.title = costOk && days.some(day => valid(day.usd)) ? usdFormat.format(week) + " · 最近 7 天 API 标价估算" : (cost?.error || "");
+  } else {
+    const lifetime = usage?.lifetime_tokens;
+    put("token-label", "Lifetime tokens");
+    numeral("token-total", null, "", valid(lifetime) ? compactTokens(lifetime) : "N/A");
+    total.title = valid(lifetime) ? exactNumber.format(lifetime) + " Token" : "";
+  }
+  total.classList.toggle("long", total.textContent.length > (usd ? 6 : 7));
+
+  const values = days.map(day => usd ? day.usd : day.tokens);
+  const empty = byId("chart-empty");
+  empty.hidden = days.length > 0;
+  put("chart-empty", usd
+    ? (cost?.status === "unavailable" ? cost.error || "没有 Codex 会话日志" : cost ? moduleMessage(cost) : "等待第一次读数")
+    : codex.error === "等待采集" ? "等待第一次读数" : "暂无每日用量");
+  empty.title = usd ? (cost?.error || "") : (usage?.error || codex.error || "");
+
+  const bars = byId("token-bars");
+  const signature = metric + JSON.stringify(days);
+  if (chartSignature === signature) return;
+  chartSignature = signature;
+  bars.replaceChildren();
+  if (!days.length) {
+    byId("token-detail").replaceChildren();
+    return;
+  }
+  if (!days.some(day => day.date === chosenDay)) chosenDay = days.at(-1).date;
+  const max = Math.max(1e-9, ...values.map(value => value || 0));
+
+  const describe = day => [
+    valid(day.tokens) ? exactNumber.format(day.tokens) + " Token" : "Token 缺测",
+    valid(day.usd) ? "约 " + usdFormat.format(day.usd) + (day.partial ? "（部分模型未计价）" : "") : "",
+  ].filter(Boolean).join("，");
+
+  function select(day) {
+    chosenDay = day.date;
+    for (const button of bars.children) {
+      button.setAttribute("aria-pressed", String(button.dataset.date === day.date));
+    }
+    const line = document.createElement("span");
+    const amount = document.createElement("b");
+    amount.textContent = usd
+      ? valid(day.usd) ? (day.partial ? "Known " : "") + dollars(day.usd) : day.partial ? "Unpriced" : "N/A"
+      : valid(day.tokens) ? compactTokens(day.tokens) : "N/A";
+    line.append(amount);
+    byId("token-detail").replaceChildren(dayLabel(day.date), line);
+    byId("token-detail").title = describe(day);
+  }
+
+  days.forEach((day, index) => {
+    const value = values[index];
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "day";
+    button.dataset.date = day.date;
+    button.title = dayLabel(day.date) + "  " + describe(day);
+    button.setAttribute("aria-label", dayLabel(day.date) + " " + describe(day));
+    button.toggleAttribute("data-missing", !valid(value));
+    const column = document.createElement("span");
+    column.className = "day-col";
+    const fill = document.createElement("i");
+    fill.style.setProperty("--bar-height", valid(value) && value > 0
+      ? "max(6px, " + (100 * value / max).toFixed(2) + "%)" : "0");
+    column.append(fill);
+    const tick = document.createElement("small");
+    tick.textContent = String(Number(day.date.slice(-2)));
+    button.append(column, tick);
+    button.addEventListener("click", () => select(day));
+    bars.append(button);
+  });
+  select(days.find(day => day.date === chosenDay));
+}
+
+/* ---------- DeepSeek ---------- */
+function drawBalance(deepseek) {
+  const ok = deepseek.status === "ok" && valid(deepseek.total_balance);
+  const symbol = deepseek.currency === "CNY" ? "¥" : deepseek.currency === "USD" ? "$" : (deepseek.currency || "") + " ";
+  const warning = ok && deepseek.currency === "CNY" && deepseek.total_balance < 10;
+  const card = byId("balance-card");
+  const amount = ok ? fixed(deepseek.total_balance, 2) : "N/A";
+  numeral("balance", null, "", amount);
+  byId("balance").classList.toggle("long", amount.length > 5);
+  put("balance-currency", ok ? deepseek.currency || "" : "");
+  card.toggleAttribute("data-warning", warning);
+  card.toggleAttribute("data-unavailable", deepseek.is_available === false);
+  const state = deepseek.status === "ok"
+    ? [deepseek.currency, deepseek.is_available ? "" : "账户不可用"].filter(Boolean).join("，")
+    : deepseek.error || moduleMessage(deepseek);
+  card.title = state;
+  byId("balance").setAttribute("aria-label", "DeepSeek 余额 " + (ok ? symbol + fixed(deepseek.total_balance, 2) : "未知"));
+}
+
+/* ---------- Processes ---------- */
+function elapsed(seconds) {
+  if (!valid(seconds)) return "N/A";
+  const total = Math.max(0, Math.floor(seconds));
+  const minutes = Math.floor(total / 60);
+  const hours = Math.floor(minutes / 60);
+  if (hours >= 24) return Math.floor(hours / 24) + "天" + (hours % 24) + "小时";
+  if (hours) return hours + "小时" + (minutes % 60) + "分";
+  if (minutes) return minutes + "分" + (total % 60) + "秒";
+  return total + "秒";
+}
+
+let tasksUpdated;
+let activityView = "codex";
+let lastActivity;
+byId("activity-view").addEventListener("click", event => {
+  const button = event.target.closest("button[data-view]");
+  if (!button || button.dataset.view === activityView) return;
+  activityView = button.dataset.view;
+  for (const option of byId("activity-view").children) {
+    option.setAttribute("aria-pressed", String(option.dataset.view === activityView));
+  }
+  byId("codex-rows").hidden = activityView === "process";
+  byId("process-table").hidden = activityView !== "process";
+  tasksUpdated = null;
+  if (lastActivity) drawActivity(...lastActivity);
+});
+
+function drawActivity(state) {
+  lastActivity = [state];
+  put("activity-heading", {codex: "Codex tasks", claude: "Claude sessions", agy: "AGY sessions", process: "Mac processes"}[activityView]);
+  if (activityView === "process") {
+    drawTasks(state.tasks);
+    return;
+  }
+  const module = {codex: state.codex_tasks, claude: state.claude_tasks, agy: state.agy_tasks}[activityView];
+  const quota = activityView === "claude" ? state.claude : null;
+  const signature = JSON.stringify([module, quota]);
+  if (signature === tasksUpdated) return;
+  tasksUpdated = signature;
+  const waiting = module?.waiting_count;
+  put("task-state", valid(waiting) ? (module.count - waiting) + " running · " + waiting + " waiting" : "");
+  byId("task-state").title = module?.error || "";
+  if (activityView === "claude") {
+    const windows = [["5h", quota?.five_hour], ["Weekly", quota?.weekly]];
+    const stale = quota?.status === "stale";
+    const sampled = Date.parse(quota?.sampled_at);
+    const summary = windows.map(([name, window]) => name + " " +
+      percent(valid(window?.remaining_percent) ? 100 - window.remaining_percent : null)).join(" / ") + " used";
+    put("task-state", (stale ? "Last · " : "") + summary);
+    const resets = windows.map(([name, window]) => {
+      const date = Date.parse(window?.reset_at);
+      return valid(date) ? name + " " + claudeResetDate.format(date) : "";
+    });
+    if (stale && valid(sampled)) resets.unshift("Last sample " + claudeResetDate.format(sampled));
+    byId("task-state").title = resets.filter(Boolean).join(" / ") || quota?.error || "";
+  }
+  const rows = [...(module?.items ?? []), ...(module?.recent_items ?? [])].slice(0, 6);
+  drawSessionRows(byId("codex-rows"), rows, module?.status === "ok" ? "No tasks" : "Unavailable");
+}
+
+function drawSessionRows(list, rows, empty) {
+  list.replaceChildren();
+  if (!rows.length) {
+    const item = document.createElement("li");
+    item.className = "task-empty";
+    item.textContent = empty;
+    list.append(item);
+    return;
+  }
+  const labels = {running: "Running", waiting: "Needs reply", finished: "Done", stopped: "Stopped",
+    idle: "Idle", process: "Process", open: "Open"};
+  for (const task of rows) {
+    const item = document.createElement("li");
+    const state = task.state ?? "running";
+    item.dataset.state = state;
+    const time = valid(task.finished_ago_seconds) ? elapsed(task.finished_ago_seconds) + "前"
+      : valid(task.elapsed_seconds) ? elapsed(task.elapsed_seconds) : "";
+    for (const value of [labels[state] ?? "", task.title, time]) {
+      const cell = document.createElement("span");
+      cell.textContent = value;
+      item.append(cell);
+    }
+    item.title = task.title;
+    list.append(item);
+  }
+}
+
+const pages = ["overview", "agents", "details"];
+const navigation = byId("page-nav");
+function selectPage(index) {
+  const selected = pages[index];
+  if (!selected) return;
+  for (const button of navigation.children) {
+    const active = button.dataset.page === selected;
+    button.setAttribute("aria-pressed", String(active));
+    byId(button.dataset.page).hidden = !active;
+  }
+  if (selected === "overview") drawSystemHistory();
+}
+navigation.addEventListener("click", event => {
+  const button = event.target.closest("button[data-page]");
+  if (button) selectPage(pages.indexOf(button.dataset.page));
+});
+for (const [id, index] of [["home-claude", 1], ["home-agy", 2]]) {
+  byId(id).addEventListener("click", () => {
+    selectPage(index);
+    navigation.children[index].focus({preventScroll: true});
+  });
+}
+navigation.addEventListener("keydown", event => {
+  if (!event.target.matches("button[data-page]")) return;
+  const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+  if (!step) return;
+  event.preventDefault();
+  const index = (pages.indexOf(event.target.dataset.page) + step + pages.length) % pages.length;
+  selectPage(index);
+  navigation.children[index].focus();
+});
+
+let agentsSignature;
+function drawAgents(state) {
+  const signature = JSON.stringify([state.claude, state.claude_tasks, state.agy_tasks]);
+  if (signature === agentsSignature) return;
+  agentsSignature = signature;
+  const quota = state.claude;
+  put("claude-source", quota?.status === "stale" ? "Parallels / Last sample" : "Parallels");
+  put("home-claude-sample", quota?.status === "stale" ? "Last sample" : "");
+  for (const [name, key] of [["five", "five_hour"], ["week", "weekly"]]) {
+    const window = quota?.[key];
+    const remaining = window?.remaining_percent;
+    const used = valid(remaining) ? Math.round((100 - remaining) * 10) / 10 : null;
+    const prefix = "claude-" + name;
+    numeral(prefix + "-value", used, "%");
+    numeral("home-claude-" + name, used, "%");
+    setTone(byId(prefix + "-value"), toneOf(remaining));
+    setTone(byId("home-claude-" + name), toneOf(remaining));
+    setTone(byId(prefix + "-bar"), toneOf(remaining));
+    width(prefix + "-bar", used);
+    if (name === "week") {
+      byId("home-claude-meter").hidden = !valid(remaining);
+      setTone(byId("home-claude-bar"), toneOf(remaining));
+      width("home-claude-bar", used);
+    }
+    const reset = Date.parse(window?.reset_at);
+    put(prefix + "-reset", valid(reset) ? claudeResetDate.format(reset) : "");
+  }
+  for (const [id, module] of [["claude", state.claude_tasks], ["agy", state.agy_tasks]]) {
+    put(id + "-count", valid(module?.count) ? String(module.count) : "");
+    drawSessionRows(byId(id + "-list"), (module?.items ?? []).slice(0, 5),
+      module?.status === "ok" ? "No sessions" : "Unavailable");
+  }
+}
+
+function detailRows(id, rows, empty) {
+  const list = byId(id);
+  list.replaceChildren();
+  if (!rows.length) {
+    const row = document.createElement("li");
+    row.className = "empty";
+    row.textContent = empty;
+    list.append(row);
+  }
+  for (const cols of rows) {
+    const row = document.createElement("li");
+    for (const value of cols) {
+      if (typeof value === "string") {
+        const cell = document.createElement("span");
+        cell.textContent = value;
+        row.append(cell);
+      } else row.append(value);
+    }
+    list.append(row);
+  }
+}
+
+let detailsSignature;
+function drawDetails(state) {
+  const signature = JSON.stringify([state.antigravity, state.codex_cost?.updated_at, state.tasks]);
+  if (signature === detailsSignature) return;
+  detailsSignature = signature;
+  const agy = state.antigravity;
+  // The collector emits the four standard windows before optional extras.
+  for (let index = 0; index < 4; index++) {
+    const remaining = agy?.items?.[index]?.remaining_percent;
+    const id = "home-agy-" + index;
+    put(id, percent(remaining));
+    byId(id).toggleAttribute("data-empty", !valid(remaining));
+    setTone(byId(id), toneOf(remaining));
+  }
+  put("agy-source", agy?.source === "codexbar" ? (agy.account_scoped ? "CodexBar account" : "CodexBar Local / CLI") : "");
+  detailRows("antigravity-list", (agy?.items ?? []).slice(0, 6).map(window => {
+    const bar = document.createElement("span");
+    bar.className = "capsule";
+    const fill = document.createElement("i");
+    fill.style.width = clamp(window.remaining_percent) + "%";
+    setTone(fill, toneOf(window.remaining_percent));
+    bar.append(fill);
+    const reset = Date.parse(window.reset_at);
+    return [window.title || "—", bar, percent(window.remaining_percent, 2), reset > 0 ? resetDate.format(reset) + " UTC+8" : ""];
+  }), "Unavailable");
+  detailRows("daily-list", (state.codex_cost?.daily ?? []).slice(-7).map(day => [
+    day.date.slice(5), valid(day.tokens) ? compactTokens(day.tokens) : "N/A",
+    day.unpriced_requests > 0 ? (day.usd > 0 ? "Known " + dollars(day.usd) : "Unpriced")
+      : valid(day.usd) ? dollars(day.usd) : "N/A",
+  ]), "Unavailable");
+  detailRows("mac-detail", (state.tasks?.items ?? []).slice(0, 6).map(item => [item.command || "—", percent(item.cpu_percent)]), "No processes");
+}
+
+function drawTasks(tasks) {
+  const signature = [tasks.status, tasks.updated_at, tasks.error].join("|");
+  if (signature === tasksUpdated) return;
+  tasksUpdated = signature;
+  const rows = tasks.status === "ok" ? tasks.items.slice(0, 6) : [];
+  put("task-state", tasks.status === "ok" ? (rows.length ? "Uptime / CPU / RAM" : "") : moduleMessage(tasks));
+  byId("task-state").title = tasks.error || "";
+  const table = byId("task-rows");
+  table.replaceChildren();
+  if (!rows.length) {
+    const cell = table.insertRow().insertCell();
+    cell.colSpan = 4;
+    cell.className = "empty";
+    cell.textContent = tasks.status === "ok" ? "没有持续占用 CPU 的进程" : moduleMessage(tasks);
+    return;
+  }
+  for (const task of rows) {
+    const row = table.insertRow();
+    const command = row.insertCell();
+    command.textContent = task.command;
+    command.title = task.command + "（PID " + task.pid + "）";
+    row.insertCell().textContent = elapsed(task.runtime_seconds);
+    const cell = document.createElement("div");
+    cell.className = "cpu-cell";
+    cell.toggleAttribute("data-hot", task.cpu_percent >= 80);
+    const capsule = document.createElement("div");
+    capsule.className = "capsule";
+    capsule.setAttribute("aria-hidden", "true");
+    const fill = document.createElement("i");
+    fill.style.width = clamp(task.cpu_percent) + "%";
+    capsule.append(fill);
+    const label = document.createElement("span");
+    label.textContent = percent(task.cpu_percent, 1);
+    cell.append(capsule, label);
+    row.insertCell().append(cell);
+    row.insertCell().textContent = percent(task.memory_percent, 1);
+  }
+}
+
+/* ---------- System ---------- */
+function putRate(id, bytes) {
+  const [value, unit] = !valid(bytes) ? ["N/A", ""]
+    : bytes >= 1e6 ? [fixed(bytes / 1e6, 2), "MB/s"] : [fixed(bytes / 1e3, 1), "KB/s"];
+  const node = byId(id);
+  const key = value + unit;
+  if (node.dataset.key === key) return;
+  node.dataset.key = key;
+  node.textContent = value;
+  if (unit) {
+    const small = document.createElement("span");
+    small.textContent = " " + unit;
+    node.append(small);
+  }
+}
+
+const historyLength = 30;
+const samples = [];
+let lastSample = null;
+let palette = {};
+function readPalette() {
+  const css = getComputedStyle(document.documentElement);
+  palette = {
+    accent: css.getPropertyValue("--accent").trim(),
+    faint: css.getPropertyValue("--text-3").trim(),
+  };
+}
+readPalette();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readPalette(); drawSystemHistory(); });
+
+function drawSpark(id, series, ceiling) {
+  const canvas = byId(id);
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (!w || !h) return;
+  const dpi = Math.min(3, Math.max(1, devicePixelRatio * boardScale));
+  canvas.width = Math.round(w * dpi);
+  canvas.height = Math.round(h * dpi);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpi, dpi);
+  for (const [field, color, fill] of series) {
+    const points = [];
+    for (const [index, sample] of samples.entries()) {
+      const value = sample[field];
+      if (!valid(value)) { points.push(null); continue; }
+      const x = 2 + (w - 6) * (historyLength - samples.length + index) / (historyLength - 1);
+      const y = h - 2 - (h - 6) * clamp(value / ceiling * 100) / 100;
+      points.push([x, y]);
+    }
+    const runs = [];
+    let run = null;
+    for (const point of points) {
+      if (!point) { run = null; continue; }
+      if (!run) runs.push(run = []);
+      run.push(point);
+    }
+    for (const line of runs) {
+      if (fill && line.length > 1) {
+        const gradient = ctx.createLinearGradient(0, 0, 0, h);
+        gradient.addColorStop(0, color + "40");
+        gradient.addColorStop(1, color + "00");
+        ctx.beginPath();
+        line.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+        ctx.lineTo(line.at(-1)[0], h);
+        ctx.lineTo(line[0][0], h);
+        ctx.fillStyle = gradient;
+        ctx.fill();
+      }
+      ctx.beginPath();
+      line.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.strokeStyle = color;
+      ctx.lineWidth = fill ? 2 : 1.4;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.stroke();
+    }
+  }
+}
+
+function drawSystemHistory() {
+  const peak = Math.max(1, ...samples.map(s =>
+    Math.max(s.upload_bytes_per_second || 0, s.download_bytes_per_second || 0)));
+  drawSpark("cpu-spark", [["cpu_percent", palette.accent, true]], 100);
+  drawSpark("network-spark", [["upload_bytes_per_second", palette.faint, false], ["download_bytes_per_second", palette.accent, true]], peak);
+}
+
+function drawSystem(system) {
+  const sampled = Date.parse(system.updated_at);
+  if (valid(sampled) && sampled !== lastSample) {
+    if (lastSample !== null && (sampled < lastSample || sampled - lastSample > 3000)) samples.length = 0;
+    samples.push(system);
+    if (samples.length > historyLength) samples.shift();
+    lastSample = sampled;
+  } else if (system.status !== "ok") {
+    samples.length = 0;
+    lastSample = null;
+  }
+  drawSystemHistory();
+
+  numeral("cpu", valid(system.cpu_percent) ? Math.round(system.cpu_percent) : null, "%");
+  const memory = system.memory_percent;
+  numeral("ram", valid(memory) ? Math.round(memory) : null, "%");
+  const memoryTone = !valid(memory) ? "" : memory >= 90 ? "red" : memory >= 75 ? "yellow" : "";
+  setTone(byId("ram"), memoryTone);
+  setTone(byId("ram-scale"), memoryTone);
+  width("ram-bar", memory);
+  put("ram-capacity", valid(system.memory_used_gb) && valid(system.memory_total_gb)
+    ? fixed(system.memory_used_gb, 1) + " / " + fixed(system.memory_total_gb, 1) + " GB" : "");
+  const hasPower = valid(system.cpu_power_w);
+  put("cpu-watts", hasPower ? fixed(system.cpu_power_w, 1) + " W" : "");
+  byId("cpu-watts").hidden = !hasPower;
+  putRate("download", system.download_bytes_per_second);
+  putRate("upload", system.upload_bytes_per_second);
+  const disk = byId("disk-stat");
+  const hasDisk = [system.disk_percent, system.disk_used_gb, system.disk_free_gb, system.disk_total_gb].every(valid);
+  put("disk-percent", hasDisk ? percent(system.disk_percent) : "N/A");
+  byId("disk-meter").hidden = !hasDisk;
+  width("disk-bar", system.disk_percent);
+  put("disk-summary", hasDisk ? fixed(system.disk_used_gb, 0) + " / " + fixed(system.disk_total_gb, 0)
+    + " GB used  ·  " + fixed(system.disk_free_gb, 0) + " GB avail." : "");
+  disk.title = hasDisk ? fixed(system.disk_used_gb, 2) + " / " + fixed(system.disk_total_gb, 2) + " GB used" : "";
+
+  const hasBattery = valid(system.battery_percent);
+  const battery = byId("battery");
+  battery.hidden = !hasBattery;
+  battery.style.setProperty("--charge", clamp(system.battery_percent) + "%");
+  battery.toggleAttribute("data-low", hasBattery && system.battery_percent < 20 && !system.charging);
+  battery.toggleAttribute("data-charging", Boolean(system.charging));
+  put("power", system.battery_present === false && system.on_ac_power ? "AC"
+    : hasBattery ? "Battery " + percent(system.battery_percent) + (system.charging ? " · Charging" : "") : "");
+  byId("power").title = system.battery_error || "";
+}
+
+/* ---------- Music ---------- */
+const clock = sec => Math.floor(sec / 60) + ":" + String(Math.floor(sec % 60)).padStart(2, "0");
+let music = null;
+function drawMusic() {
+  const usable = music?.status === "ok";
+  const title = usable && music.title;
+  const name = title || (usable || !music ? "未在播放" : moduleMessage(music));
+  const artist = title && music.artist;
+  const playing = Boolean(title && (music.playback_state === "playing" || music.playback_rate > 0));
+  const paused = Boolean(title && (music.playback_state === "paused" || music.playback_rate === 0));
+  put("song-state", playing ? "Playing" : paused ? "Paused" : "");
+  byId("song-state").toggleAttribute("data-playing", playing);
+  put("song-title", name);
+  put("song-artist", artist || "");
+  byId("song-artist").hidden = !artist;
+  byId("song").title = title ? [name, artist, music.album, paused ? "已暂停" : ""].filter(Boolean).join("  ") : (music?.error || "");
+  const art = byId("art");
+  art.toggleAttribute("data-active", Boolean(title));
+  art.toggleAttribute("data-playing", playing);
+  art.toggleAttribute("data-paused", paused);
+
+  let progress = title ? music.elapsed_seconds : null;
+  const duration = title ? music.duration_seconds : null;
+  if (valid(progress) && playing && music.sampled_at) {
+    const sampled = Date.parse(music.sampled_at);
+    if (valid(sampled)) progress += Math.max(0, (Date.now() - sampled) / 1000) * music.playback_rate;
+  }
+  if (valid(progress) && valid(duration)) progress = Math.min(progress, duration);
+  const hasProgress = duration > 0 && valid(progress);
+  byId("music-meter").toggleAttribute("data-has-progress", hasProgress);
+  width("song-bar", hasProgress ? progress / duration * 100 : 0);
+  put("song-elapsed", hasProgress ? clock(progress) : duration > 0 ? "--:--" : "");
+  put("song-duration", duration > 0 ? clock(duration) : "");
+}
+
+/* ---------- Loop ---------- */
+function drawClocks(system) {
+  const clocks = system?.clocks;
+  for (const zone of ["pacific", "utc_plus_8"]) {
+    const value = clocks?.[zone];
+    const date = clocks?.[zone + "_date"];
+    put("clock-" + zone, value ?? "--:--:--");
+    put("date-" + zone, date?.slice(5) ?? "");
+    byId("clock-" + zone).dateTime = date && value ? `${date}T${value}` : value ?? "";
+  }
+  put("pacific-zone", clocks?.pacific_zone ?? "PT");
+}
+
+function draw(state) {
+  const codexActivity = state.codex_tasks?.activity_state;
+  const claudeStates = new Set(state.claude_tasks?.items?.map(item => item.state));
+  const activity = codexActivity === "waiting" || claudeStates.has("waiting") ? "waiting"
+    : claudeStates.has("running") ? "running" : codexActivity ?? "";
+  const caption = {waiting: "!  Needs reply", running: ">  Running", finished: "OK  Just finished"}[activity] || "";
+  byId("board").dataset.activity = activity;
+  byId("activity-chip").hidden = !caption;
+  put("activity-chip", caption);
+  drawQuota(state.codex);
+  drawUsage(state.codex.status === "ok" ? state.codex.token_usage : null, state.codex, state.codex_cost);
+  for (const provider of ["claude", "agy"]) {
+    const module = state[provider + "_tokens"];
+    const total = module?.status === "ok" ? module.total_tokens : null;
+    const partial = valid(total) && module.partial;
+    numeral(provider + "-token-total", null, "", valid(total) ? compactTokens(total) : "N/A");
+    put(provider + "-token-caption", partial ? "7d partial" : "7d tokens");
+    const stat = byId(provider + "-token-stat");
+    stat.toggleAttribute("data-partial", partial);
+    stat.title = valid(total) ? (partial ? "至少 " : "") + exactNumber.format(total) + " Token · 最近 7 天本地记录" : (module?.error || "");
+    const usd = module?.status === "ok" ? module.usd : null;
+    const costId = provider + "-token-usd";
+    put(costId, valid(usd) ? (module.cost_partial ? "Known " : "API est. ") + dollars(usd) : valid(total) ? "API est. N/A" : "");
+    byId(costId).toggleAttribute("data-partial", valid(usd) && module.cost_partial);
+    byId(costId).title = valid(usd) ? usdFormat.format(usd) + " · 最近 7 天 Token 的 API 标价估算" : "";
+    const detailId = "agents-" + provider;
+    numeral(detailId + "-total", null, "", valid(total) ? compactTokens(total) : "N/A");
+    put(detailId + "-caption", partial ? "7d partial" : "7d tokens");
+    const detailCost = byId(detailId + "-usd");
+    put(detailId + "-usd", byId(costId).textContent);
+    detailCost.title = byId(costId).title;
+    detailCost.toggleAttribute("data-partial", valid(usd) && module.cost_partial);
+  }
+  drawBalance(state.deepseek);
+  drawActivity(state);
+  drawAgents(state);
+  drawDetails(state);
+  drawSystem(state.system);
+  drawClocks(state.system);
+  music = state.music;
+  drawMusic();
+}
+
+function setOnline(online) {
+  put("connection", online ? "Online" : "Connecting");
+  byId("connection").toggleAttribute("data-offline", !online);
+  setTone(byId("connection-dot"), online ? "green" : "red");
+  document.body.toggleAttribute("data-offline", !online);
+}
+
+let requesting = false;
+async function refresh() {
+  if (requesting) return;
+  requesting = true;
+  try {
+    const reply = await fetch("/api/status", {cache: "no-store", signal: AbortSignal.timeout(3000)});
+    if (!reply.ok) throw new Error("HTTP " + reply.status);
+    const state = await reply.json();
+    if (state.schema_version !== 1) throw new Error("Unsupported schema version");
+    draw(state);
+    setOnline(true);
+  } catch (_) {
+    setOnline(false);
+    drawClocks(null);
+    byId("art").removeAttribute("data-playing");
+    music = null;
+  } finally {
+    requesting = false;
+  }
+}
+
+scaleBoard();
+refresh();
+setInterval(refresh, 1000);
+setInterval(() => { if (music) drawMusic(); }, 200);
+</script>
+</body>
+</html>

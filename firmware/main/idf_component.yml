@@ -1,0 +1,5 @@
+dependencies:
+  idf: ">=5.5.0,<6.0.0"
+  lvgl/lvgl: "9.5.0"
+  espressif/esp_lvgl_adapter: "0.5.2"
+  espressif/esp_lcd_touch_gt911: "^1"

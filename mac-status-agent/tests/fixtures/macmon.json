@@ -1,0 +1,7 @@
+{
+  "gpu_freq_mhz": 720,
+  "gpu_active_ratio": 0.25,
+  "gpu_scaled_ratio": 0.21,
+  "cpu_power": 1.6,
+  "gpu_power": 0.12
+}

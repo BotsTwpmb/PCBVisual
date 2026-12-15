@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>local.pcbvisual.bridge</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/open</string>
+    <string>-g</string>
+    <string>-W</string>
+    <string>-a</string>
+    <string>__FIRMWARE_ROOT__/.local/PCBvisual Bridge.app</string>
+    <string>--stdout</string>
+    <string>__FIRMWARE_ROOT__/.local/bluetooth.log</string>
+    <string>--stderr</string>
+    <string>__FIRMWARE_ROOT__/.local/bluetooth.err</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>LimitLoadToSessionType</key>
+  <string>Aqua</string>
+  <key>StandardErrorPath</key>
+  <string>__FIRMWARE_ROOT__/.local/bridge-launcher.err</string>
+</dict>
+</plist>

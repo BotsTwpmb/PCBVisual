@@ -1,0 +1,53 @@
+# Credentials and local machine state
+.env
+.env.*
+!.env.example
+auth.json
+board.json
+settings.before-statusline.json
+*.pem
+*.key
+*.p12
+*.pfx
+.local/
+/firmware/local/
+.codex/
+.claude/
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Firmware, managed dependencies and built Mac app
+build/
+/firmware/build-*/
+managed_components/
+/firmware/sdkconfig
+/firmware/sdkconfig.*
+!/firmware/sdkconfig.defaults
+*.app/
+*.bin
+*.bin.sha256
+*.elf
+*.map
+*.uf2
+*.dSYM/
+
+# Logs, snapshots and editor or OS files
+*.log
+*.err
+*.jsonl
+*.pid
+*.bak
+snapshot*.json
+*.snapshot.json
+.DS_Store
+logs/
+snapshots/

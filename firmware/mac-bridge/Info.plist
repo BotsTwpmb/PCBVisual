@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>local.pcbvisual.bluetooth-bridge</string>
+  <key>CFBundleName</key><string>PCBvisual Bridge</string>
+  <key>CFBundleDisplayName</key><string>PCBvisual Bridge</string>
+  <key>CFBundleExecutable</key><string>PCBvisualBridge</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSUIElement</key><true/>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>通过蓝牙将本机状态发送到你配对的 PCBvisual 屏幕。</string>
+</dict>
+</plist>
